@@ -14,6 +14,8 @@ type Loader struct {
 	r      int
 	w      *World
 	viewer Viewer
+	// passive loaders view without keeping the world or its entities ticking.
+	passive bool
 
 	mu        sync.RWMutex
 	pos       ChunkPos
@@ -31,6 +33,14 @@ type Loader struct {
 func NewLoader(chunkRadius int, world *World, v Viewer) *Loader {
 	l := &Loader{r: chunkRadius, loaded: make(map[ChunkPos]*Column), pending: make(map[ChunkPos]struct{}), viewer: v}
 	l.world(world)
+	return l
+}
+
+// NewPassiveLoader is NewLoader for an observer: it is shown everything a loader is shown, but neither
+// the world tick nor entity or random block ticks count it as a viewer.
+func NewPassiveLoader(chunkRadius int, world *World, v Viewer) *Loader {
+	l := NewLoader(chunkRadius, world, v)
+	l.passive = true
 	return l
 }
 

@@ -46,6 +46,12 @@ func (w *World) AdvanceTick() {
 func (t ticker) tick(tx *Tx) {
 	viewers, loaders := tx.World().allViewers()
 	w := tx.World()
+	active := 0
+	for _, l := range loaders {
+		if !l.passive {
+			active++
+		}
+	}
 
 	w.set.Lock()
 	if s := w.set.Spawn; s[1] > tx.Range()[1] && w.Dimension() == Overworld {
@@ -53,7 +59,7 @@ func (t ticker) tick(tx *Tx) {
 		// the player should spawn at the highest position in the world.
 		w.set.Spawn[1] = tx.highestObstructingBlock(s[0], s[2]) + 1
 	}
-	if len(viewers) == 0 && w.set.CurrentTick != 0 && !w.conf.Synchronous {
+	if active == 0 && w.set.CurrentTick != 0 && !w.conf.Synchronous {
 		// Don't continue ticking if no viewers are in the world. Synchronous
 		// worlds only tick on explicit AdvanceTick calls, so they always tick.
 		w.set.Unlock()
@@ -99,7 +105,7 @@ func (t ticker) tick(tx *Tx) {
 
 	t.tickEntities(tx, tick)
 	w.scheduledUpdates.tick(tx, tick)
-	t.tickBlocksRandomly(tx, loaders, tick)
+	t.tickBlocksRandomly(tx, slices.DeleteFunc(slices.Clone(loaders), func(l *Loader) bool { return l.passive }), tick)
 	t.performNeighbourUpdates(tx)
 	w.redstone.tick(tx, tick)
 }
@@ -251,7 +257,7 @@ func (t ticker) tickEntities(tx *Tx, tick int64) {
 			}
 		}
 
-		if tx.World().conf.Synchronous || len(c.viewers) > 0 {
+		if tx.World().conf.Synchronous || slices.ContainsFunc(c.loaders, func(l *Loader) bool { return !l.passive }) {
 			if te, ok := e.(TickerEntity); ok {
 				te.Tick(tx, tick)
 			}
